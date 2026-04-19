@@ -1,8 +1,3 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -10,4 +5,86 @@ generator client {
 
 datasource db {
   provider = "sqlite"
+}
+
+model Subject {
+  id        String     @id @default(cuid())
+  name      String
+  color     String     @default("#6366f1")
+  createdAt DateTime   @default(now())
+  mistakes  Mistake[]
+}
+
+model Mistake {
+  id              String    @id @default(cuid())
+  subjectId       String
+  subject         Subject   @relation(fields: [subjectId], references: [id])
+  content         String    // 题目内容（支持 LaTeX）
+  images          String    @default("[]") // JSON array of image paths
+  answer          String    @default("")
+  analysis        String    @default("")
+  difficulty      String    @default("medium") // easy/medium/hard
+  errorType       String    @default("concept") // concept/careless/method/unknown
+  source          String    @default("") // 月考/期末/练习册等
+  knowledgePoint  String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  fsrCard         FsrCard?
+  aiAnalysis      AiAnalysis?
+  clozeCards      ClozeCard[]
+  imageOverlays   ImageOverlay[]
+}
+
+model AiAnalysis {
+  id               String  @id @default(cuid())
+  mistakeId        String  @unique
+  mistake          Mistake @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  errorAnalysis    String  @default("")
+  knowledgePoints  String  @default("[]")
+  suggestion       String  @default("")
+  similarTopics    String  @default("[]")
+  createdAt        DateTime @default(now())
+}
+
+model ClozeCard {
+  id          String  @id @default(cuid())
+  mistakeId   String
+  mistake     Mistake @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  template    String  // 题目模板，用 {{c1::答案}} 标记挖空
+  clozes      String  @default("[]") // JSON: [{id:1, answer:"xxx", hint:""}]
+  createdAt   DateTime @default(now())
+}
+
+model ImageOverlay {
+  id          String  @id @default(cuid())
+  mistakeId   String
+  mistake     Mistake @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  imageUrl    String
+  blocks      String  @default("[]") // JSON: [{x, y, width, height, label}]
+  createdAt   DateTime @default(now())
+}
+
+model FsrCard {
+  id            String      @id @default(cuid())
+  mistakeId     String      @unique
+  mistake       Mistake     @relation(fields: [mistakeId], references: [id], onDelete: Cascade)
+  due           DateTime    @default(now())
+  stability     Float       @default(0)
+  difficulty    Float       @default(0)
+  elapsedDays   Int         @default(0)
+  scheduledDays Int         @default(0)
+  reps          Int         @default(0)
+  lapses        Int         @default(0)
+  state         Int         @default(0) // 0=New, 1=Learning, 2=Review, 3=Relearning
+  lastReview    DateTime?
+  reviewLogs    ReviewLog[]
+}
+
+model ReviewLog {
+  id          String   @id @default(cuid())
+  cardId      String
+  card        FsrCard  @relation(fields: [cardId], references: [id], onDelete: Cascade)
+  rating      Int      // 1=Again, 2=Hard, 3=Good, 4=Easy
+  reviewTime  DateTime @default(now())
+  elapsedDays Int      @default(0)
 }
